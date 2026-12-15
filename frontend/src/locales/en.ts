@@ -2,6 +2,16 @@
 import type { Message, MessageKey } from './ru';
 
 export const en: Record<MessageKey, Message> = {
+  "assign.add": "Assign nodes",
+  "assign.hint": "The route will be created disabled on the selected nodes.",
+  "assign.members": "Assigned nodes",
+  "assign.remove": "Unassign",
+  "assign.confirm": "Remove route “{route}” from node “{node}”?",
+  "assign.pending": "Pending removal",
+  "assign.enabled": "Enabled",
+  "assign.about": "Routes with the same name and settings are grouped together. Edits on a node are saved independently.",
+  "assign.first": "First node",
+  "assign.empty": "No matches",
   // ── app
   "app.loadingInterface": "Loading interface",
   "app.loadingNode": "Loading node",

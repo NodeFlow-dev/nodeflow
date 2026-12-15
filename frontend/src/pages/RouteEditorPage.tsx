@@ -1131,7 +1131,11 @@ export function RouteEditorPage() {
         routes: [...current.routes.filter((route) => route.id !== result.id), result],
       } : current);
       setDraft(cleanDraft); setInitialSignature(JSON.stringify(cleanDraft)); setSavedMessage(statusCopy(intent, editing));
-      if (!editing && !anchoredCreatedDraft) { bypassNavigationRef.current = true; navigate(editURL(result.id), { replace: true }); }
+      if (!editing && location.state?.fromRouteCatalog) {
+        bypassNavigationRef.current = true;
+        await queryClient.invalidateQueries({ queryKey: ['route-assignments'] });
+        navigate(`/routes${query}`, { replace: true, state: { assignedRoute: result.id } });
+      } else if (!editing && !anchoredCreatedDraft) { bypassNavigationRef.current = true; navigate(editURL(result.id), { replace: true }); }
     } catch (error) {
       const message = error instanceof Error ? error.message : t('editor.routeNotSaved');
       const kernelAgent = error instanceof APIError && error.code === KERNEL_SHAPER_AGENT_CODE;

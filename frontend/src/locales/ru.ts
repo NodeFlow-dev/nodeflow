@@ -6,6 +6,16 @@
 export type Message = string | Partial<Record<Intl.LDMLPluralRule, string>>;
 
 export const ru = {
+  "assign.add": "Назначить ноды",
+  "assign.hint": "На выбранных нодах маршрут появится выключенным.",
+  "assign.members": "Ноды маршрута",
+  "assign.remove": "Снять назначение",
+  "assign.confirm": "Удалить маршрут «{route}» с ноды «{node}»?",
+  "assign.pending": "Ожидает удаления",
+  "assign.enabled": "Включён",
+  "assign.about": "Одинаковые маршруты объединены по имени и настройкам. Изменения на одной ноде сохраняются отдельно.",
+  "assign.first": "Первая нода",
+  "assign.empty": "Совпадений нет",
   // ── app
   "app.loadingInterface": "Загрузка интерфейса",
   "app.loadingNode": "Загрузка ноды",

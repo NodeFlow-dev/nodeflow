@@ -783,6 +783,10 @@ func (s *PGStore) ListRoutes(ctx context.Context, nodeID string) ([]Route, error
 	return loadRouteChildrenTx(ctx, s.pool, out)
 }
 func (s *PGStore) CreateRoute(ctx context.Context, nodeID string, spec RouteSpec) (Route, error) {
+	return s.createRoute(ctx, nodeID, spec, false)
+}
+
+func (s *PGStore) createRoute(ctx context.Context, nodeID string, spec RouteSpec, ensureAssignment bool) (Route, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return Route{}, err
@@ -798,6 +802,21 @@ func (s *PGStore) CreateRoute(ctx context.Context, nodeID string, spec RouteSpec
 	normalizeRouteSpecDefaults(&spec)
 	if spec.QuotaPeriod == "" {
 		spec.QuotaPeriod = defaultQuotaPeriod
+	}
+	if ensureAssignment {
+		routes, err := listRoutesTx(ctx, tx, nodeID)
+		if err != nil {
+			return Route{}, err
+		}
+		key := assignmentKey(spec)
+		for _, route := range routes {
+			if assignmentKey(routeAsSpec(route, false)) == key {
+				if route.DeletePending {
+					return Route{}, ErrRouteVersionConflict
+				}
+				return route, nil
+			}
+		}
 	}
 	if specNeedsKernelShaper(spec) {
 		if err = requireKernelShaperAgentTx(ctx, tx, nodeID, ""); err != nil {

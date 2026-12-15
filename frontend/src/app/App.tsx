@@ -5,6 +5,7 @@ import { demoSuffix } from '../lib/navigation';
 import { t } from '../i18n';
 
 const NodesOverviewPage = lazy(() => import('../pages/NodesOverviewPage').then((module) => ({ default: module.NodesOverviewPage })));
+const RouteAssignmentsPage = lazy(() => import('../pages/RouteAssignmentsPage'));
 const NodeDetailPage = lazy(() => import('../pages/NodeDetailPage').then((module) => ({ default: module.NodeDetailPage })));
 const RouteEditorPage = lazy(() => import('../pages/RouteEditorPage').then((module) => ({ default: module.RouteEditorPage })));
 const SettingsPage = lazy(() => import('../pages/SettingsPage').then((module) => ({ default: module.SettingsPage })));
@@ -18,6 +19,7 @@ export function App() {
     <Routes>
       <Route element={<AppFrame />}>
         <Route index element={<Navigate to={nodesURL} replace />} />
+        <Route path="/routes" element={<Suspense fallback={<div className="nf-route-loader" aria-label={t('app.loadingInterface')} />}><RouteAssignmentsPage /></Suspense>} />
         <Route path="/nodes" element={<Suspense fallback={<div className="nf-route-loader" aria-label={t('app.loadingInterface')} />}><NodesOverviewPage /></Suspense>} />
         <Route path="/nodes/:nodeId" element={<Suspense fallback={<div className="nf-route-loader" aria-label={t('app.loadingNode')} />}><NodeDetailPage /></Suspense>} />
         <Route path="/nodes/:nodeId/haproxy" element={<Suspense fallback={<div className="nf-route-loader" aria-label={t('app.loadingConfigurationEditor')} />}><HAProxyConfigPage /></Suspense>} />

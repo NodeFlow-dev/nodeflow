@@ -243,7 +243,11 @@ export function NodeDetailPage() {
   const deleteRoute = async (route: RouteRecord) => {
     setBusyRouteID(route.id); setActionError('');
     try {
-      if (demo) setRouteOverrides((current) => ({ ...current, [route.id]: null }));
+      if (demo) {
+        const { deleteDemoRoute } = await import('../fixtures/demo');
+        deleteDemoRoute(nodeId, route.id);
+        setRouteOverrides((current) => ({ ...current, [route.id]: null }));
+      }
       else {
         await api(`/api/v1/nodes/${nodeId}/routes/${route.id}?expected_version=${route.version}`, { method: 'DELETE' });
         await invalidate();
