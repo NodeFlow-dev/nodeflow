@@ -65,6 +65,7 @@ type Store interface {
 	RestartHAProxy(context.Context, string, int64) (NodeHAProxyControl, error)
 	ListRoutes(context.Context, string) ([]Route, error)
 	ReorderRoutes(context.Context, string, []string) ([]Route, error)
+	CreateEnabledRoute(context.Context, string, RouteSpec) (Route, error)
 	CreateRoute(context.Context, string, RouteSpec) (Route, error)
 	GetRoute(context.Context, string, string) (Route, error)
 	UpdateRoute(context.Context, string, string, RouteSpec) (Route, error)
@@ -783,6 +784,16 @@ func (s *PGStore) ListRoutes(ctx context.Context, nodeID string) ([]Route, error
 	return loadRouteChildrenTx(ctx, s.pool, out)
 }
 func (s *PGStore) CreateRoute(ctx context.Context, nodeID string, spec RouteSpec) (Route, error) {
+	spec.Enabled = false
+	return s.createRoute(ctx, nodeID, spec, false)
+}
+
+func (s *PGStore) CreateEnabledRoute(ctx context.Context, nodeID string, spec RouteSpec) (Route, error) {
+	spec.Enabled = true
+	return s.createRoute(ctx, nodeID, spec, false)
+}
+
+func (s *PGStore) createRoute(ctx context.Context, nodeID string, spec RouteSpec, ensureAssignment bool) (Route, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return Route{}, err
@@ -791,13 +802,30 @@ func (s *PGStore) CreateRoute(ctx context.Context, nodeID string, spec RouteSpec
 	if err = lockRouteNode(ctx, tx, nodeID); err != nil {
 		return Route{}, err
 	}
-	// Creating a route is always a control-plane-only draft. Activation is an
-	// explicit PUT with enabled=true so a partially completed builder can never
-	// alter the running HAProxy configuration.
+	// Stage the draft and publish the optional activation in the same transaction.
+	enable := spec.Enabled
 	spec.Enabled = false
 	normalizeRouteSpecDefaults(&spec)
 	if spec.QuotaPeriod == "" {
 		spec.QuotaPeriod = defaultQuotaPeriod
+	}
+	if ensureAssignment {
+		routes, err := listRoutesTx(ctx, tx, nodeID)
+		if err != nil {
+			return Route{}, err
+		}
+		key := assignmentKey(spec)
+		for _, route := range routes {
+			if assignmentKey(routeAsSpec(route, false)) == key {
+				if route.DeletePending {
+					return Route{}, ErrRouteVersionConflict
+				}
+				if enable && !route.Enabled {
+					return enableAssignedRouteTx(ctx, tx, route)
+				}
+				return route, nil
+			}
+		}
 	}
 	if specNeedsKernelShaper(spec) {
 		if err = requireKernelShaperAgentTx(ctx, tx, nodeID, ""); err != nil {
@@ -856,7 +884,19 @@ func (s *PGStore) CreateRoute(ctx context.Context, nodeID string, spec RouteSpec
 	if err != nil {
 		return Route{}, err
 	}
+	if enable {
+		return enableAssignedRouteTx(ctx, tx, route)
+	}
 	return route, tx.Commit(ctx)
+}
+
+// The caller holds the node lock and rolls back on any activation error.
+func enableAssignedRouteTx(ctx context.Context, tx pgx.Tx, route Route) (Route, error) {
+	enabled, err := updateRouteTx(ctx, tx, route.NodeID, route.ID, route, routeAsSpec(route, true))
+	if err != nil {
+		return Route{}, err
+	}
+	return enabled, tx.Commit(ctx)
 }
 
 // readRouteTx reads one route with every child collection (SNIs and

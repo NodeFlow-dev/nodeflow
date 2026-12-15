@@ -462,6 +462,9 @@ func auditEventForRequest(r *http.Request, status int) AuditEvent {
 			event.Action = "node.delete"
 		case len(parts) == 4 && parts[2] == "routes" && parts[3] == "order":
 			event.Action, event.ResourceType = "route.order", "route"
+		case len(parts) == 6 && parts[2] == "routes" && parts[4] == "assignments":
+			event.Action, event.ResourceType, event.ResourceID = "route.assign", "route", parts[3]
+			event.Details["target_node_id"] = parts[5]
 		case len(parts) == 5 && parts[2] == "routes" && parts[4] == "copy" && validID(parts[3]):
 			event.Action, event.ResourceType, event.ResourceID = "route.copy", "route", parts[3]
 		case len(parts) >= 3 && parts[2] == "routes":
@@ -565,6 +568,10 @@ func (a *API) api(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		a.routeTemplates(w, r, parts)
+		return
+	}
+	if len(parts) == 1 && parts[0] == "route-assignments" {
+		a.routeAssignmentCatalog(w, r)
 		return
 	}
 	if len(parts) == 1 && parts[0] == "overview" {
@@ -671,6 +678,10 @@ func (a *API) api(w http.ResponseWriter, r *http.Request) {
 		}
 		if len(parts) == 3 && parts[2] == "render-config" {
 			a.renderConfig(w, r, nodeID)
+			return
+		}
+		if len(parts) == 6 && parts[2] == "routes" && parts[4] == "assignments" && validID(parts[3]) && validID(parts[5]) {
+			a.assignRoute(w, r, nodeID, parts[3], parts[5])
 			return
 		}
 		if len(parts) == 5 && parts[2] == "routes" && parts[4] == "copy" {

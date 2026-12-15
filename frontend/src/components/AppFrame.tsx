@@ -1,6 +1,6 @@
 import { ActionIcon, AppShell, Burger, Stack, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconChartLine, IconLogout, IconSettings, IconStack2, IconUserCircle } from '@tabler/icons-react';
+import { IconChartLine, IconLogout, IconRoute, IconSettings, IconStack2, IconUserCircle } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { api } from '../lib/api';
@@ -12,6 +12,7 @@ import { t } from '../i18n';
 
 const navigation = [
   { to: '/nodes', label: t('app.nodes'), icon: IconStack2 },
+  { to: '/routes', label: t('nodes.routes'), icon: IconRoute },
   { to: '/traffic', label: t('app.traffic'), icon: IconChartLine },
   { to: '/settings', label: t('app.settings'), icon: IconSettings },
 ];
