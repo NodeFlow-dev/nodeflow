@@ -35,7 +35,7 @@ once and atomically bound to the verified leaf before subsequent use.
 | `GET` | `/api/v1/nodes/{node_id}/traffic?month=YYYY-MM` | Read reset-safe monthly node/backend/route traffic accounting. |
 | `GET, PUT` | `/api/v1/nodes/{node_id}/firewall` | Read/update `off`, `observe` or locally gated `apply` UFW policy. |
 | `GET` | `/api/v1/route-assignments` | List route instances with their configuration grouping key, listener, SNI, node, version and activation state. |
-| `PUT` | `/api/v1/nodes/{node_id}/routes/{route_id}/assignments/{target_node_id}` | Assign the stored configuration to the target node. Send the source route's `expected_version`. Returns the existing matching route or a new disabled draft. |
+| `PUT` | `/api/v1/nodes/{node_id}/routes/{route_id}/assignments/{target_node_id}` | Assign the stored configuration to the target node. Send the source route's `expected_version`. Returns the existing matching route or a new disabled draft. Optional `enable: true` requests activation on the target in the same transaction. |
 | `GET, POST` | `/api/v1/nodes/{node_id}/routes` | List routes or save a new disabled draft. |
 | `GET, PUT, PATCH, DELETE` | `/api/v1/nodes/{node_id}/routes/{route_id}` | Read/update/delete one route; `PATCH` toggles only `enabled`; active-state changes auto-publish HAProxy config. |
 | `POST` | `/api/v1/nodes/{node_id}/render-config` | Deterministically preview a complete HAProxy config from enabled routes. |
@@ -1087,6 +1087,6 @@ groups:
 
 Применение и копирование возвращают массив `{node_id, route}` либо
 `{node_id, error}` для каждой ноды. Каждая копия создаётся самостоятельной
-транзакцией и всегда выключена; публикация — отдельная операция. Повтор
+транзакцией. По умолчанию она выключена. При `enable: true` копирование и применение шаблона включают новый маршрут и назначают ревизию в той же транзакции. Повтор
 запроса создаёт новые копии. Параметры и ограничения валидируются тем же
 кодом, что и обычный маршрут. Runtime-состояние в шаблоне отсутствует.

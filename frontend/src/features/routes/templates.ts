@@ -43,16 +43,16 @@ export async function templateNodes(): Promise<NodeRecord[]> {
   const { demoNodeBundles } = await import('../../fixtures/demo');
   return demoNodeBundles.map(b => b.node);
 }
-export async function copyRoutes(source: RouteRecord | RouteTemplate, nodes: string[], name: string): Promise<CopyResult[]> {
+export async function copyRoutes(source: RouteRecord | RouteTemplate, nodes: string[], name: string, enable = false): Promise<CopyResult[]> {
   const isTemplate = 'config' in source;
   if (!demo()) return api(isTemplate ? `/api/v1/route-templates/${source.id}/apply` : `/api/v1/nodes/${source.node_id}/routes/${source.id}/copy`, {
-    method: 'POST', body: JSON.stringify({ node_ids: nodes, name, ...(isTemplate ? { expected_version: source.version } : { copy_suffix: t('templates.copySuffix') }) }),
+    method: 'POST', body: JSON.stringify({ node_ids: nodes, name, enable, ...(isTemplate ? { expected_version: source.version } : { copy_suffix: t('templates.copySuffix') }) }),
   });
   const { upsertDemoRoute } = await import('../../fixtures/demo');
   return nodes.map(node_id => {
     const draft = isTemplate ? templateDraft(source) : routeToDraft(source);
     const payload = routePayload({ ...draft, name: name || (node_id === (isTemplate ? '' : source.node_id) ? t('templates.nameCopy', { name: draft.name }) : draft.name) }, false);
-    const route = { ...payload, id: randomUUID(), node_id, version: 1, enabled: false, deployment_state: 'draft', snis: payload.snis } as unknown as RouteRecord;
+    const route = { ...payload, id: randomUUID(), node_id, version: 1, enabled: enable, deployed: false, deployment_state: enable ? 'pending' : 'draft', snis: payload.snis } as unknown as RouteRecord;
     upsertDemoRoute(node_id, route);
     return { node_id, route };
   });

@@ -307,6 +307,7 @@ func (a *API) routeTemplates(w http.ResponseWriter, r *http.Request, parts []str
 }
 
 type routeCopyInput struct {
+	Enable          bool     `json:"enable"`
 	NodeIDs         []string `json:"node_ids"`
 	Name            string   `json:"name"`
 	ExpectedVersion int64    `json:"expected_version"`
@@ -381,7 +382,7 @@ func (a *API) applyRouteTemplate(w http.ResponseWriter, r *http.Request, store r
 // the original are distinguishable in the route list.
 const routeCopySuffix = " (копия)"
 
-// createRouteCopies creates disabled drafts on in.NodeIDs. sourceNodeID is
+// createRouteCopies copies the route to in.NodeIDs with optional activation. sourceNodeID is
 // the node of the copied route ("" for a template).
 func (a *API) createRouteCopies(w http.ResponseWriter, r *http.Request, config routeInput, in routeCopyInput, sourceNodeID string) {
 	if len(in.NodeIDs) < 1 || len(in.NodeIDs) > 100 {
@@ -418,17 +419,24 @@ func (a *API) createRouteCopies(w http.ResponseWriter, r *http.Request, config r
 		}
 		sameNodeSpec.Name = strings.TrimRight(string(base), " ") + suffix
 	}
+	create := a.store.CreateRoute
+	if in.Enable {
+		create = a.store.CreateEnabledRoute
+	}
 	results := make([]routeCopyResult, 0, len(in.NodeIDs))
 	for _, id := range in.NodeIDs {
 		target := spec
 		if id == sourceNodeID {
 			target = sameNodeSpec
 		}
-		v, e := a.store.CreateRoute(r.Context(), id, target)
+		v, e := create(r.Context(), id, target)
 		result := routeCopyResult{NodeID: id}
 		if e != nil {
 			// Do not expose database statements or internal errors to the browser.
 			result.Error, result.ErrorCode = "Не удалось создать черновик на ноде", "route_copy_failed"
+			if in.Enable {
+				result.Error, result.ErrorCode = "Не удалось включить маршрут на ноде", "route_activation_failed"
+			}
 			if errors.Is(e, ErrNotFound) {
 				result.Error, result.ErrorCode = "Нода не найдена", "node_not_found"
 			}
@@ -437,6 +445,8 @@ func (a *API) createRouteCopies(w http.ResponseWriter, r *http.Request, config r
 				result.Error, result.ErrorCode = ErrAdvancedConfig.Error(), "advanced_config_active"
 			}
 			switch e.(type) {
+			case *RouteSetError:
+				result.Error, result.ErrorCode = e.Error(), "invalid_route_set"
 			case *KernelShaperUnsupportedError:
 				result.Error, result.ErrorCode = e.Error(), kernelShaperRequiresAgentCode
 			case *LeastPingUnsupportedError:

@@ -2,6 +2,8 @@ package panel
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"os"
 	"testing"
 
@@ -39,11 +41,14 @@ func TestPGConcurrentRouteAssignments(t *testing.T) {
 	require.NoError(t, err)
 	route, err := store.CreateRoute(ctx, source.ID, spec)
 	require.NoError(t, err)
-	_, err = store.assignRoute(ctx, source.ID, route.ID, target.ID, route.Version+1)
+	_, err = store.assignRoute(ctx, source.ID, route.ID, target.ID, route.Version+1, false)
 	require.ErrorIs(t, err, ErrRouteVersionConflict)
 	done := make(chan error, 2)
 	for i := 0; i < 2; i++ {
-		go func() { _, err := store.assignRoute(ctx, source.ID, route.ID, target.ID, route.Version); done <- err }()
+		go func() {
+			_, err := store.assignRoute(ctx, source.ID, route.ID, target.ID, route.Version, false)
+			done <- err
+		}()
 	}
 	for i := 0; i < 2; i++ {
 		require.NoError(t, <-done)
@@ -69,4 +74,31 @@ func TestPGConcurrentRouteAssignments(t *testing.T) {
 		}
 	}
 	require.ElementsMatch(t, []string{source.ID, target.ID}, members)
+	response = request(t, h, "PUT", path, `{"expected_version":1,"enable":true}`, testAdminToken)
+	require.Equal(t, 200, response.Code, response.Body.String())
+	var active Route
+	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &active))
+	require.True(t, active.Enabled)
+	require.Equal(t, routes[0].ID, active.ID)
+	require.NotNil(t, active.DesiredRevision)
+
+	// Apply to a free listener and to a conflicting listener in one batch.
+	templateResponse := request(t, h, "POST", "/api/v1/route-templates", fmt.Sprintf(`{"name":"shared","source_node_id":%q,"source_route_id":%q}`, source.ID, route.ID), testAdminToken)
+	require.Equal(t, 201, templateResponse.Code, templateResponse.Body.String())
+	var template RouteTemplate
+	require.NoError(t, json.Unmarshal(templateResponse.Body.Bytes(), &template))
+	defer store.DeleteRouteTemplate(ctx, template.ID, template.Version)
+	applied := request(t, h, "POST", "/api/v1/route-templates/"+template.ID+"/apply", fmt.Sprintf(`{"node_ids":[%q,%q],"expected_version":1,"enable":true}`, source.ID, target.ID), testAdminToken)
+	require.Equal(t, 200, applied.Code, applied.Body.String())
+	var results []routeCopyResult
+	require.NoError(t, json.Unmarshal(applied.Body.Bytes(), &results))
+	require.Len(t, results, 2)
+	require.NotNil(t, results[0].Route, results[0].Error)
+	require.True(t, results[0].Route.Enabled)
+	require.NotNil(t, results[0].Route.DesiredRevision)
+	require.NotEmpty(t, results[1].Error)
+	routes, err = store.ListRoutes(ctx, target.ID)
+	require.NoError(t, err)
+	require.Len(t, routes, 1, "failed activation must roll back creation")
+
 }

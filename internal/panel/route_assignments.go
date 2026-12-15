@@ -74,10 +74,10 @@ func (s *PGStore) listAssignments(ctx context.Context) ([]assignmentRow, error) 
 
 type routeAssignmentStore interface {
 	listAssignments(context.Context) ([]assignmentRow, error)
-	assignRoute(context.Context, string, string, string, int64) (Route, error)
+	assignRoute(context.Context, string, string, string, int64, bool) (Route, error)
 }
 
-func (s *PGStore) assignRoute(ctx context.Context, nodeID, routeID, targetID string, version int64) (Route, error) {
+func (s *PGStore) assignRoute(ctx context.Context, nodeID, routeID, targetID string, version int64, enable bool) (Route, error) {
 	// Read the version, SNIs and backends from one snapshot. Release the read
 	// transaction before locking the target so opposite assignments cannot deadlock.
 	var source Route
@@ -92,7 +92,7 @@ func (s *PGStore) assignRoute(ctx context.Context, nodeID, routeID, targetID str
 	if source.Version != version || source.DeletePending {
 		return Route{}, ErrRouteVersionConflict
 	}
-	return s.createRoute(ctx, targetID, routeAsSpec(source, false), true)
+	return s.createRoute(ctx, targetID, routeAsSpec(source, enable), true)
 }
 
 func (a *API) routeAssignmentCatalog(w http.ResponseWriter, r *http.Request) {
@@ -116,6 +116,7 @@ func (a *API) assignRoute(w http.ResponseWriter, r *http.Request, nodeID, routeI
 	}
 	var in struct {
 		ExpectedVersion int64 `json:"expected_version"`
+		Enable          bool  `json:"enable"`
 	}
 	if !decode(w, r, &in) {
 		return
@@ -125,6 +126,6 @@ func (a *API) assignRoute(w http.ResponseWriter, r *http.Request, nodeID, routeI
 		writeError(w, 501, "unsupported", "route assignments unavailable")
 		return
 	}
-	assigned, err := store.assignRoute(r.Context(), nodeID, routeID, targetID, in.ExpectedVersion)
+	assigned, err := store.assignRoute(r.Context(), nodeID, routeID, targetID, in.ExpectedVersion, in.Enable)
 	respondStore(w, assigned, err, 200)
 }

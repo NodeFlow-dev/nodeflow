@@ -1,5 +1,6 @@
+import { AssignAction } from './AssignAction';
 import { ActionIcon, Button, Group, Menu, Modal, MultiSelect, Stack, Text, Textarea, TextInput } from '@mantine/core';
-import { IconCopy, IconDotsVertical, IconEdit, IconPlus, IconTemplate, IconTrash } from '@tabler/icons-react';
+import { IconDotsVertical, IconEdit, IconPlus, IconTemplate, IconTrash } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -40,14 +41,14 @@ function CopyTargets({ nodes, nodeID, targets, setTargets, name, setName, namePl
     {results.length > 0 && <ul className="nf-copy-results" aria-label={t('templates.resultPerNode')}>
       {results.map((r) => <li key={r.node_id} className={r.error ? 'is-error' : 'is-ok'}>
         <strong>{nodeName(r.node_id)}</strong>
-        <span>{r.error ? apiErrorText(r.error_code, r.error) : t('templates.draftCreated')}</span>
+        <span>{r.error ? apiErrorText(r.error_code, r.error) : t(r.route?.enabled ? 'assign.sent' : 'templates.draftCreated')}</span>
         {r.route && <Button size="xs" variant="subtle" onClick={() => onOpen(r)}>{t('templates.open')}</Button>}
       </li>)}
     </ul>}
   </>;
 }
 
-/** «Копировать на ноды»: disabled copies of one route on selected nodes. */
+/** «Копировать на ноды»: copies of one route on selected nodes. */
 export function RouteCopyDialog({ opened, onClose, nodeID, source }: {
   opened: boolean; onClose: () => void; nodeID: string; source: RouteRecord | null;
 }) {
@@ -67,12 +68,12 @@ export function RouteCopyDialog({ opened, onClose, nodeID, source }: {
     templateNodes().then((n) => { if (active) setNodes(n); }).catch((e) => { if (active) setError(errorText(e, t('templates.nodeListUnavailable'))); });
     return () => { active = false; };
   }, [opened, source?.id]);
-  const copy = async () => {
+  const copy = async (enable: boolean) => {
     if (!source) return;
     setBusy(true); setError('');
     try {
       // An empty name keeps the source name; the copy on this node gets « (копия)».
-      const copied = await copyRoutes(source, targets, name.trim());
+      const copied = await copyRoutes(source, targets, name.trim(), enable);
       setResults(copied);
       // Keep failed targets selected, so a retry cannot duplicate successful copies.
       setTargets(copied.filter((r) => r.error).map((r) => r.node_id));
@@ -91,7 +92,7 @@ export function RouteCopyDialog({ opened, onClose, nodeID, source }: {
       {error && <div className="nf-inline-error" role="alert">{error}</div>}
       <Group justify="flex-end">
         <Button variant="default" disabled={busy} onClick={onClose}>{done ? t('nodes.close') : t('node.cancel')}</Button>
-        {!done && <Button leftSection={<IconCopy size={16} />} loading={busy} disabled={!targets.length} onClick={() => void copy()}>{t('templates.copy')}</Button>}
+        {!done && <AssignAction routeName={name.trim() || source?.name || ''} nodeNames={targets.map(id => nodes.find(n => n.id === id)?.name ?? id)} label={t('templates.copy')} busy={busy} onSubmit={copy} />}
       </Group>
     </Stack>
   </Modal>;
@@ -169,11 +170,11 @@ export function RouteLibraryDialog({ opened, onClose, nodeID }: { opened: boolea
     return () => { active = false; };
   }, [opened, nodeID]);
   const go = (path: string) => { onClose(); navigate(path); };
-  const apply = async () => {
+  const apply = async (enable: boolean) => {
     if (!template) return;
     setBusy(true); setError('');
     try {
-      const copied = await copyRoutes(template, targets, name.trim() || String(template.config.name || ''));
+      const copied = await copyRoutes(template, targets, name.trim() || String(template.config.name || ''), enable);
       setResults(copied);
       setTargets(copied.filter((r) => r.error).map((r) => r.node_id));
       await cache.invalidateQueries({ queryKey: ['node-detail'] });
@@ -222,7 +223,7 @@ export function RouteLibraryDialog({ opened, onClose, nodeID }: { opened: boolea
         {error && <div className="nf-inline-error" role="alert">{error}</div>}
         <Group justify="flex-end">
           <Button variant="default" disabled={busy} onClick={onClose}>{done || !template ? t('nodes.close') : t('node.cancel')}</Button>
-          {template && !done && <Button leftSection={<IconCopy size={16} />} loading={busy} disabled={!targets.length} onClick={() => void apply()}>{t('templates.createRoutes')}</Button>}
+          {template && !done && <AssignAction key={template.id} routeName={name.trim() || String(template.config.name || template.name)} nodeNames={targets.map(id => nodes.find(n => n.id === id)?.name ?? id)} label={t('templates.createRoutes')} busy={busy} onSubmit={apply} />}
         </Group>
       </Stack>
     </Modal>

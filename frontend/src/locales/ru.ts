@@ -7,7 +7,11 @@ export type Message = string | Partial<Record<Intl.LDMLPluralRule, string>>;
 
 export const ru = {
   "assign.add": "Назначить ноды",
-  "assign.hint": "На выбранных нодах маршрут появится выключенным.",
+  "assign.enableNow": "Сразу включить",
+  "assign.confirmEnable": "Включить маршрут на выбранных нодах?",
+  "assign.enableWarning": "Панель отправит агентам новую конфигурацию HAProxy для маршрута «{name}». После применения маршрут начнёт принимать трафик.",
+  "assign.sent": "Отправлен на включение",
+  "apiError.route_activation_failed": "Не удалось включить маршрут на ноде",
   "assign.members": "Ноды маршрута",
   "assign.remove": "Снять назначение",
   "assign.confirm": "Удалить маршрут «{route}» с ноды «{node}»?",
@@ -875,7 +879,7 @@ export const ru = {
   "routeModel.otherNameserversAndHoldParameters": "# … остальные nameserver и hold-параметры",
 
   // ── templates
-  "templates.copiesAreCreatedDisabledCounters": "Копии создаются выключенными; счётчики и история не переносятся.",
+  "templates.copiesAreCreatedDisabledCounters": "По умолчанию копии выключены; счётчики и история не переносятся.",
   "templates.onAnotherNodeCheckThe": "На другой ноде проверьте listener IP и Unix-сокеты перед включением.",
   "templates.targetNodes": "Целевые ноды",
   "templates.selectNodes": "Выберите ноды",

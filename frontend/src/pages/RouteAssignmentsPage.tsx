@@ -1,3 +1,4 @@
+import { AssignAction } from '../features/routes/AssignAction';
 import { Alert, Button, Group, Modal, MultiSelect, Select, Stack, Table, Text, TextInput } from '@mantine/core';
 import { IconPlus, IconSearch } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -49,14 +50,14 @@ export default function RouteAssignmentsPage() {
   const refresh = async () => {
     await Promise.all([catalog.refetch(), cache.invalidateQueries({ queryKey: ['node-detail'] }), cache.invalidateQueries({ queryKey: ['overview'] })]);
   };
-  const assign = async () => {
+  const assign = async (enable: boolean) => {
     if (!source || busy) return;
     setBusy(true);
     const failed: string[] = [];
     const messages: string[] = [];
     try {
       for (const id of targets) {
-        try { await assignNode(source, id, demo); }
+        try { await assignNode(source, id, demo, enable); }
         catch (error) { failed.push(id); messages.push(`${name(id)} — ${error instanceof Error ? error.message : String(error)}`); }
       }
       setTargets(failed);
@@ -103,8 +104,8 @@ export default function RouteAssignmentsPage() {
           </Group>
         </Group>)}
         {source && available.length > 0 && <>
-          <MultiSelect searchable label={t('templates.targetNodes')} description={t('assign.hint')} data={available} value={targets} onChange={setTargets} disabled={busy} />
-          <Button loading={busy} disabled={!targets.length} onClick={() => void assign()}>{t('assign.add')}</Button>
+          <MultiSelect searchable label={t('templates.targetNodes')} data={available} value={targets} onChange={setTargets} disabled={busy} />
+          <AssignAction key={source.key} routeName={source.name} nodeNames={targets.map(name)} label={t('assign.add')} busy={busy} onSubmit={assign} />
         </>}
         {errors.map(error => <Alert color="red" key={error}>{error}</Alert>)}
       </Stack>
