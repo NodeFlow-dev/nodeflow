@@ -676,6 +676,8 @@ export const en: Record<MessageKey, Message> = {
   "editor.listenOn": "Listen on",
   "editor.allNodeAddresses": "All node addresses.",
   "editor.aSingleNodeAddress": "A single node address.",
+  "editor.ipv4Only": "Only IPv4",
+  "editor.ipv6Only": "Only IPv6",
   "editor.allIps": "All IPs",
   "editor.singleIp": "Single IP",
   "editor.allAddresses": "all addresses",

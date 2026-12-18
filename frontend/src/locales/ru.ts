@@ -680,6 +680,8 @@ export const ru = {
   "editor.listenOn": "Слушать",
   "editor.allNodeAddresses": "Все адреса ноды.",
   "editor.aSingleNodeAddress": "Один адрес ноды.",
+  "editor.ipv4Only": "Только IPv4",
+  "editor.ipv6Only": "Только IPv6",
   "editor.allIps": "Все IP",
   "editor.singleIp": "Один IP",
   "editor.allAddresses": "все адреса",
