@@ -774,10 +774,20 @@ function isCanonicalUnixSocketPath(value: string): boolean {
   return value.slice(1).split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..');
 }
 
+export function wildcardListener(ip: string): boolean {
+  return ['*', '0.0.0.0', '::', 'ipv6-only', 'dual-stack'].includes(ip);
+}
+
+export function listenerBind(ip: string, port: number): string {
+  if (ip === 'ipv6-only') return `[::]:${port} v6only`;
+  if (ip === 'dual-stack') return `[::]:${port} v4v6`;
+  return hostPort(ip === '*' ? '' : ip, port);
+}
+
 function listenerOverlaps(leftIP: string, leftPort: number, rightIP: string, rightPort: number): boolean {
   if (leftPort !== rightPort) return false;
-  const leftWildcard = leftIP === '*' || leftIP === '0.0.0.0' || leftIP === '::';
-  const rightWildcard = rightIP === '*' || rightIP === '0.0.0.0' || rightIP === '::';
+  const leftWildcard = wildcardListener(leftIP);
+  const rightWildcard = wildcardListener(rightIP);
   return leftIP === rightIP || leftWildcard || rightWildcard;
 }
 
@@ -922,7 +932,7 @@ export function validateRouteDraft(draft: RouteDraft, peers: RouteRecord[], edit
   const add = (field: RouteDraftError['field'], message: string) => errors.push({ field, message });
   const listenerPort = Number(draft.listenerPort);
   const listenerIP = draft.listenerIP.trim() || '*';
-  const isWildcard = listenerIP === '*' || listenerIP === '0.0.0.0' || listenerIP === '::';
+  const isWildcard = wildcardListener(listenerIP);
   const snis = draft.snis.map((value) => value.trim().replace(/\.$/, '').toLowerCase()).filter(Boolean);
 
   if (!draft.name.trim()) add('name', t('routeModel.enterARouteNameIt'));
@@ -1309,7 +1319,7 @@ export function renderRoutePreview(draft: RouteDraft, peers: RouteRecord[], memo
   if (current.sticky_mode === 'source_table') {
     lines.push('peers nf_peers', '    bind unix@/run/haproxy/nf_peers.sock', '    server nf_local', '');
   }
-  lines.push(`frontend ${frontend}`, `    bind ${listenerIP}:${listenerPort}`, '    mode tcp');
+  lines.push(`frontend ${frontend}`, `    bind ${listenerBind(listenerIP, listenerPort)}`, '    mode tcp');
 
   const proxyFromCIDRs = acceptProxyPayload(draft);
   if (draft.acceptProxyEnabled && isAcceptProxyFromAll(proxyFromCIDRs)) {
@@ -1338,7 +1348,7 @@ export function renderRoutePreview(draft: RouteDraft, peers: RouteRecord[], memo
   const kernelShaper = draft.shaperMode === 'kernel';
   const haproxyShaper = !kernelShaper && hasLimit;
   if (kernelShaper && hasLimit) {
-    lines.push(`    # nf-kernel-shaper listen=${listenerIP} port=${listenerPort} download_bps=${downloadBytes ?? 0} upload_bps=${uploadBytes ?? 0}`);
+    lines.push(`    # nf-kernel-shaper listen=${['dual-stack', 'ipv6-only'].includes(listenerIP) ? '::' : listenerIP} port=${listenerPort} download_bps=${downloadBytes ?? 0} upload_bps=${uploadBytes ?? 0}`);
   }
   // client_ipv6 off: IPv4-only client tables (haproxy_renderer.go clientTableType/bandwidthLimitKey).
   const clientIPv6 = current.client_ipv6;

@@ -71,6 +71,9 @@ func kernelShaperAnnotation(listener renderListener, route renderRoute) string {
 	download, _ := bandwidthLimitBytes(route.ClientDownloadMbps)
 	upload, _ := bandwidthLimitBytes(route.ClientUploadMbps)
 	listen := listener.IP
+	if listen == listenerIPv6Only || listen == listenerDualStack {
+		listen = "::"
+	}
 	if listen == "" {
 		listen = "*"
 	}

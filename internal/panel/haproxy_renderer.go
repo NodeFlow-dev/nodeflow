@@ -750,8 +750,11 @@ func validateListenerBinds(groups map[string]*renderListener) error {
 	return nil
 }
 
+const listenerIPv6Only = "ipv6-only"
+const listenerDualStack = "dual-stack"
+
 func wildcardListenerIP(ip string) bool {
-	return ip == "*" || ip == "0.0.0.0" || ip == "::"
+	return ip == "*" || ip == "0.0.0.0" || ip == "::" || ip == listenerIPv6Only || ip == listenerDualStack
 }
 
 func validateListenerRoutes(listener renderListener) error {
@@ -1358,6 +1361,12 @@ func sanitizeRuntimeName(value string) string {
 }
 
 func renderBind(ip string, port int) string {
+	switch ip {
+	case listenerIPv6Only:
+		return "[::]:" + strconv.Itoa(port) + " v6only"
+	case listenerDualStack:
+		return "[::]:" + strconv.Itoa(port) + " v4v6"
+	}
 	if ip == "*" {
 		return ":" + strconv.Itoa(port)
 	}
@@ -1568,7 +1577,9 @@ func acceptProxyCoversListener(listenerIP string, union []string) bool {
 	switch {
 	case listenerIP == "*" || listenerIP == "":
 		return hasV4
-	case listenerIP == "::":
+	case listenerIP == listenerIPv6Only:
+		return hasV6
+	case listenerIP == "::" || listenerIP == listenerDualStack:
 		return hasV4 && hasV6
 	}
 	ip := net.ParseIP(listenerIP)
