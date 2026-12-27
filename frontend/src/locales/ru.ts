@@ -87,7 +87,7 @@ export const ru = {
   "nodes.toggleRowDensity": "Переключить плотность строк",
   "nodes.close": "Закрыть",
   "nodes.clearSearchAndFiltersTo": "Сбросьте поиск и фильтры, чтобы менять порядок.",
-  "nodes.reorderingIsOnlyAvailableOn": "Порядок можно менять на первой странице.",
+  "nodes.moveToTop": "В начало списка",
   "nodes.nothingFound": "Ничего не найдено",
   "nodes.changeTheSearchOrStatus": "Измените поиск или фильтр состояния.",
   "nodes.filters": "Фильтры",

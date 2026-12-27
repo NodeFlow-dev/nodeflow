@@ -117,7 +117,7 @@ export function NodesOverviewPage() {
     const normalized = `${item.node.name} ${item.node.address}`.toLowerCase();
     return matchesStatus && normalized.includes(query.trim().toLowerCase());
   });
-  const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
   const trend = samples.slice(-18).flatMap((sample) => (
     sample.rx_bps === null || sample.tx_bps === null ? [] : [sample.rx_bps + sample.tx_bps]
   ));
@@ -162,6 +162,8 @@ export function NodesOverviewPage() {
     setOrderError('');
     try {
       await api('/api/v1/nodes/order', { method: 'PUT', body: JSON.stringify({ node_ids: next }) });
+      const destination = Math.floor(targetIndex / pageSize) + 1;
+      if (destination !== currentPage) setPage(destination);
       await result.refetch();
     } catch (error) {
       setNodeOrder(previous);
@@ -245,13 +247,12 @@ export function NodesOverviewPage() {
             {orderError && <div className="nf-inline-error nf-order-error" role="alert">{orderError}<button type="button" onClick={() => setOrderError('')}>{t('nodes.close')}</button></div>}
             {filtered.length ? (
               <NodesTable
-                nodes={paginated}
-                page={page}
+                nodes={filtered}
+                page={currentPage}
                 pageSize={pageSize}
-                total={filtered.length}
                 onPageChange={setPage}
-                reorderEnabled={!query.trim() && status === 'all' && page === 1}
-                reorderDisabledReason={query.trim() || status !== 'all' ? t('nodes.clearSearchAndFiltersTo') : t('nodes.reorderingIsOnlyAvailableOn')}
+                reorderEnabled={!query.trim() && status === 'all' && !orderingNodeID}
+                reorderDisabledReason={orderingNodeID ? t('editor.saving') : t('nodes.clearSearchAndFiltersTo')}
                 orderingNodeID={orderingNodeID}
                 onReorder={reorderNodes}
               />

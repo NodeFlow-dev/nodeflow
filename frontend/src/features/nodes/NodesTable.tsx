@@ -1,5 +1,5 @@
 import { ActionIcon, Menu, Pagination, Tooltip } from '@mantine/core';
-import { IconChevronDown, IconChevronUp, IconDotsVertical, IconEye, IconGripVertical, IconRoute, IconSettings } from '@tabler/icons-react';
+import { IconArrowBarToUp, IconChevronDown, IconChevronUp, IconDotsVertical, IconEye, IconGripVertical, IconRoute, IconSettings } from '@tabler/icons-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { memo, useCallback, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent, KeyboardEvent, MouseEvent } from 'react';
@@ -13,7 +13,6 @@ interface NodesTableProps {
   nodes: DashboardNode[];
   page: number;
   pageSize: number;
-  total: number;
   onPageChange: (page: number) => void;
   reorderEnabled: boolean;
   reorderDisabledReason: string;
@@ -31,6 +30,7 @@ function numericMetadata(item: DashboardNode, key: string): number {
 
 interface NodeRowProps {
   item: DashboardNode;
+  firstID: string;
   previousID?: string;
   nextID?: string;
   reorderEnabled: boolean;
@@ -45,7 +45,7 @@ interface NodeRowProps {
   onMove: (sourceID: string, targetID: string) => void;
 }
 
-const NodeRow = memo(function NodeRow({ item, previousID, nextID, reorderEnabled, reorderDisabledReason, ordering, dragging, dropTarget, onDragStart, onDragEnd, onDragOver, onDrop, onMove }: NodeRowProps) {
+const NodeRow = memo(function NodeRow({ item, firstID, previousID, nextID, reorderEnabled, reorderDisabledReason, ordering, dragging, dropTarget, onDragStart, onDragEnd, onDragOver, onDrop, onMove }: NodeRowProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const query = demoSuffix(location.search);
@@ -82,6 +82,7 @@ const NodeRow = memo(function NodeRow({ item, previousID, nextID, reorderEnabled
     <div
       className={`nf-node-row is-${state}${dragging ? ' is-dragging' : ''}${dropTarget ? ' is-drop-target' : ''}${ordering ? ' is-ordering' : ''}`}
       role="row"
+      ref={ordering ? (row) => row?.focus() : undefined}
       tabIndex={0}
       aria-label={t('nodes.openNodeName', { name: item.node.name })}
       onClick={openFromRow}
@@ -146,6 +147,7 @@ const NodeRow = memo(function NodeRow({ item, previousID, nextID, reorderEnabled
           <Menu.Dropdown onClick={stop}>
             <Menu.Item leftSection={<IconEye size={16} />} onClick={open}>{t('nodes.openNode')}</Menu.Item>
             <Menu.Item leftSection={<IconRoute size={16} />} onClick={() => navigate(newRouteURL)}>{t('nodes.addRoute')}</Menu.Item>
+            <Menu.Item leftSection={<IconArrowBarToUp size={16} />} disabled={!reorderEnabled || firstID === item.node.id} onClick={() => onMove(item.node.id, firstID)}>{t('nodes.moveToTop')}</Menu.Item>
             <Menu.Item leftSection={<IconSettings size={16} />} onClick={() => navigate(`${nodeURL}#operations`)}>{t('nodes.nodeManagement')}</Menu.Item>
           </Menu.Dropdown>
         </Menu>
@@ -154,7 +156,10 @@ const NodeRow = memo(function NodeRow({ item, previousID, nextID, reorderEnabled
   );
 });
 
-export function NodesTable({ nodes, page, pageSize, total, onPageChange, reorderEnabled, reorderDisabledReason, orderingNodeID = '', onReorder }: NodesTableProps) {
+export function NodesTable({ nodes, page, pageSize, onPageChange, reorderEnabled, reorderDisabledReason, orderingNodeID = '', onReorder }: NodesTableProps) {
+  const total = nodes.length;
+  const offset = (page - 1) * pageSize;
+  const visible = nodes.slice(offset, offset + pageSize);
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const [draggingID, setDraggingID] = useState('');
   const [dropTargetID, setDropTargetID] = useState('');
@@ -198,17 +203,18 @@ export function NodesTable({ nodes, page, pageSize, total, onPageChange, reorder
     void latest.current.onReorder(sourceID, targetID);
   }, []);
   return (
-    <div className="nf-nodes-table" role="table" aria-label={t('app.nodes')} aria-colcount={9} aria-rowcount={nodes.length + 1}>
+    <div className="nf-nodes-table" role="table" aria-label={t('app.nodes')} aria-colcount={9} aria-rowcount={visible.length + 1}>
       <div className="nf-nodes-head" role="row">
         <span role="columnheader">{t('nodes.status')}</span><span role="columnheader">{t('nodes.node')}</span><span role="columnheader">{t('nodes.routes')}</span><span role="columnheader">{t('nodes.connections')}</span><span role="columnheader">CPU / RAM</span><span role="columnheader">RX / TX</span><span role="columnheader">{t('nodes.monthlyTraffic')}</span><span role="columnheader">HAProxy / Agent</span><span role="columnheader" aria-label={t('nodes.actions')} />
       </div>
       <div className="nf-nodes-body" role="rowgroup">
-        {nodes.map((item, index) => (
+        {visible.map((item, index) => (
           <NodeRow
             key={item.node.id}
             item={item}
-            previousID={nodes[index - 1]?.node.id}
-            nextID={nodes[index + 1]?.node.id}
+            firstID={nodes[0].node.id}
+            previousID={nodes[offset + index - 1]?.node.id}
+            nextID={nodes[offset + index + 1]?.node.id}
             reorderEnabled={reorderEnabled}
             reorderDisabledReason={reorderDisabledReason}
             ordering={orderingNodeID === item.node.id}
