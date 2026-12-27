@@ -337,6 +337,11 @@ func (a *API) copyRoute(w http.ResponseWriter, r *http.Request, nodeID, routeID 
 		respondStore(w, nil, err, 200)
 		return
 	}
+	// Older clients can still create disabled drafts without a version.
+	if route.DeletePending || (in.Enable && in.ExpectedVersion < 1) || (in.ExpectedVersion != 0 && in.ExpectedVersion != route.Version) {
+		respondStore(w, nil, ErrRouteVersionConflict, 200)
+		return
+	}
 	config, err := portableRouteInput(route)
 	if err != nil {
 		respondStore(w, nil, err, 200)

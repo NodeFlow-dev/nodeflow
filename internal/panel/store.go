@@ -814,17 +814,15 @@ func (s *PGStore) createRoute(ctx context.Context, nodeID string, spec RouteSpec
 		if err != nil {
 			return Route{}, err
 		}
-		key := assignmentKey(spec)
-		for _, route := range routes {
-			if assignmentKey(routeAsSpec(route, false)) == key {
-				if route.DeletePending {
-					return Route{}, ErrRouteVersionConflict
-				}
-				if enable && !route.Enabled {
-					return enableAssignedRouteTx(ctx, tx, route)
-				}
-				return route, nil
+		route, err := existingAssignment(routes, assignmentKey(spec))
+		if err != nil {
+			return Route{}, err
+		}
+		if route != nil {
+			if enable && !route.Enabled {
+				return enableAssignedRouteTx(ctx, tx, *route)
 			}
+			return *route, nil
 		}
 	}
 	if specNeedsKernelShaper(spec) {
@@ -915,16 +913,17 @@ func readRouteTx(ctx context.Context, tx pgx.Tx, nodeID, id string) (Route, erro
 }
 
 func (s *PGStore) GetRoute(ctx context.Context, nodeID, id string) (Route, error) {
-	route, err := scanRoute(s.pool.QueryRow(ctx, `SELECT `+routeColumns+` FROM routes r WHERE r.node_id=$1 AND r.id=$2`, nodeID, id))
-	if err != nil {
-		return Route{}, err
-	}
-	routes, err := loadRouteServersTx(ctx, s.pool, []Route{route})
-	if err != nil {
-		return Route{}, err
-	}
-	return routes[0], nil
+	// Read the version, SNIs and backends from a single snapshot. Complete
+	// the read transaction before any copy or assignment locks its target.
+	var route Route
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		var err error
+		route, err = readRouteTx(ctx, tx, nodeID, id)
+		return err
+	})
+	return route, err
 }
+
 func (s *PGStore) UpdateRoute(ctx context.Context, nodeID, id string, spec RouteSpec) (Route, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {

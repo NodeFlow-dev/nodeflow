@@ -102,3 +102,54 @@ func TestPGConcurrentRouteAssignments(t *testing.T) {
 	require.Len(t, routes, 1, "failed activation must roll back creation")
 
 }
+
+func TestExistingAssignmentPrefersActiveThenDraft(t *testing.T) {
+	routes := []Route{
+		{ID: "deleting", DeletePending: true, Enabled: true},
+		{ID: "draft"},
+		{ID: "active", Enabled: true},
+	}
+	key := assignmentKey(routeAsSpec(routes[0], false))
+	got, err := existingAssignment(routes, key)
+	require.NoError(t, err)
+	require.Same(t, &routes[2], got)
+	got, err = existingAssignment(routes[:2], key)
+	require.NoError(t, err)
+	require.Same(t, &routes[1], got)
+	_, err = existingAssignment(routes[:1], key)
+	require.ErrorIs(t, err, ErrRouteVersionConflict)
+	got, err = existingAssignment(routes, "other")
+	require.NoError(t, err)
+	require.Nil(t, got)
+}
+
+func TestRouteCopySourceVersion(t *testing.T) {
+	spec, err := validatePayload(t, `{"name":"shared","match_mode":"sni","snis":["shared.example"],"target_host":"192.0.2.10","target_port":443}`)
+	require.NoError(t, err)
+	route := specToRoute(spec)
+	route.Version = 3
+	s := &fakeStore{routes: []Route{route}}
+	h := NewHandler(s, Config{AdminToken: testAdminToken})
+	path := "/api/v1/nodes/" + testNodeID + "/routes/" + testRouteID + "/copy"
+	for _, tc := range []struct {
+		fields   string
+		deleting bool
+		want     int
+	}{
+		{`"enable":true`, false, 409},
+		{`"enable":true,"expected_version":2`, false, 409},
+		{`"expected_version":2`, false, 409},
+		{`"enable":true,"expected_version":3`, true, 409},
+		{`"enable":true,"expected_version":3`, false, 200},
+	} {
+		s.routes[0].DeletePending = tc.deleting
+		body := fmt.Sprintf(`{"node_ids":[%q],%s}`, testNodeID, tc.fields)
+		w := request(t, h, "POST", path, body, testAdminToken)
+		require.Equal(t, tc.want, w.Code, w.Body.String())
+		if tc.want == 409 {
+			require.Empty(t, s.createdRouteFor)
+		} else {
+			require.Equal(t, testNodeID, s.createdRouteFor)
+		}
+	}
+}

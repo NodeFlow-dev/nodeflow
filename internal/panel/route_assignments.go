@@ -22,6 +22,30 @@ func assignmentKey(spec RouteSpec) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// A node can have several identical copies. Prefer an active one regardless
+// of sort order, then the first usable draft. Never revive a pending deletion.
+func existingAssignment(routes []Route, key string) (*Route, error) {
+	var draft *Route
+	pending := false
+	for i := range routes {
+		route := &routes[i]
+		if assignmentKey(routeAsSpec(*route, false)) != key {
+			continue
+		}
+		if route.DeletePending {
+			pending = true
+		} else if route.Enabled {
+			return route, nil
+		} else if draft == nil {
+			draft = route
+		}
+	}
+	if draft == nil && pending {
+		return nil, ErrRouteVersionConflict
+	}
+	return draft, nil
+}
+
 type assignmentRow struct {
 	Key           string   `json:"key"`
 	ID            string   `json:"id"`
@@ -78,14 +102,7 @@ type routeAssignmentStore interface {
 }
 
 func (s *PGStore) assignRoute(ctx context.Context, nodeID, routeID, targetID string, version int64, enable bool) (Route, error) {
-	// Read the version, SNIs and backends from one snapshot. Release the read
-	// transaction before locking the target so opposite assignments cannot deadlock.
-	var source Route
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		var err error
-		source, err = readRouteTx(ctx, tx, nodeID, routeID)
-		return err
-	})
+	source, err := s.GetRoute(ctx, nodeID, routeID)
 	if err != nil {
 		return Route{}, err
 	}
