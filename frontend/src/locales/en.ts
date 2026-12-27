@@ -83,7 +83,7 @@ export const en: Record<MessageKey, Message> = {
   "nodes.toggleRowDensity": "Toggle row density",
   "nodes.close": "Close",
   "nodes.clearSearchAndFiltersTo": "Clear search and filters to reorder.",
-  "nodes.reorderingIsOnlyAvailableOn": "Reordering is only available on the first page.",
+  "nodes.moveToTop": "Move to top",
   "nodes.nothingFound": "Nothing found",
   "nodes.changeTheSearchOrStatus": "Change the search or status filter.",
   "nodes.filters": "Filters",
