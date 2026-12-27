@@ -23,7 +23,7 @@ func TestKernelShaperModeOmitsBwlimAndEmitsAnnotation(t *testing.T) {
 	assert.NotContains(t, got.Config, "set-bandwidth-limit")
 	assert.NotContains(t, got.Config, "stick-table")
 	assert.Contains(t, got.Config, "option splice-request")
-	assert.Contains(t, got.Config, "    # nf-kernel-shaper listen=* port=8443 download_bps=12500000 upload_bps=3125000\n")
+	assert.Contains(t, got.Config, "    # nf-kernel-shaper listen=0.0.0.0 port=8443 download_bps=12500000 upload_bps=3125000\n")
 }
 
 func TestHAProxyShaperModeKeepsBwlim(t *testing.T) {
@@ -64,7 +64,7 @@ func TestKernelShaperListenerValidation(t *testing.T) {
 	fallback.ShaperMode = ShaperModeKernel
 	got, err := RenderHAProxyConfig([]Route{fallback, sni})
 	require.NoError(t, err)
-	assert.Equal(t, 2, strings.Count(got.Config, "nf-kernel-shaper listen=* port=443 download_bps=1250000 upload_bps=0"))
+	assert.Equal(t, 2, strings.Count(got.Config, "nf-kernel-shaper listen=0.0.0.0 port=443 download_bps=1250000 upload_bps=0"))
 
 	// Different limits: kernel cannot tell SNI routes apart.
 	fallback.ClientDownloadMbps = &twenty

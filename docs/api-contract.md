@@ -204,6 +204,11 @@ Routes are scoped to one node and one listener. `listener_ip` accepts `"*"` (IPv
 or a canonical IPv4/IPv6 address. The `listener_port` range is `1..65535`. A non-fallback
 route has one to 64 unique DNS SNI names. Only one fallback route may exist for
 the same `(node_id, listener_ip, listener_port)`, and a fallback has no SNI.
+IPv4 and IPv6-only listeners may share a port. A dual-stack wildcard or
+legacy `::` conflicts with either family on that port. For `ipv6-only`,
+use HAProxy bandwidth limits. The panel rejects kernel limits on this
+wildcard because current agents interpret `::` as both address families.
+For `*` the panel emits `listen=0.0.0.0` to keep kernel limits IPv4-only.
 
 TCP target example:
 

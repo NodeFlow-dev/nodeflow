@@ -677,6 +677,7 @@ export const en: Record<MessageKey, Message> = {
   "editor.allNodeAddresses": "All node addresses.",
   "editor.aSingleNodeAddress": "A single node address.",
   "editor.ipv4Only": "Only IPv4",
+  "editor.ipv6OnlyBandwidth": "IPv6-only listeners require HAProxy for bandwidth limits.",
   "editor.ipv6Only": "Only IPv6",
   "editor.allIps": "All IPs",
   "editor.singleIp": "Single IP",

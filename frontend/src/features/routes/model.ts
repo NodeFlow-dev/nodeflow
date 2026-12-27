@@ -786,9 +786,15 @@ export function listenerBind(ip: string, port: number): string {
 
 function listenerOverlaps(leftIP: string, leftPort: number, rightIP: string, rightPort: number): boolean {
   if (leftPort !== rightPort) return false;
-  const leftWildcard = wildcardListener(leftIP);
-  const rightWildcard = wildcardListener(rightIP);
-  return leftIP === rightIP || leftWildcard || rightWildcard;
+  return leftIP === rightIP || wildcardCoversIP(leftIP, rightIP) || wildcardCoversIP(rightIP, leftIP);
+}
+
+// Mirror wildcardCoversIP in the panel. Legacy :: can also accept IPv4.
+function wildcardCoversIP(bind: string, other: string): boolean {
+  if (bind === 'dual-stack' || canonicalIP(bind) === '0:0:0:0:0:0:0:0') return true;
+  const ipv6 = other.includes(':') && !canonicalIP(other).startsWith('0:0:0:0:0:ffff:');
+  if (bind === '*' || bind === '0.0.0.0') return other !== 'ipv6-only' && !ipv6;
+  return bind === 'ipv6-only' && ipv6;
 }
 
 function sameListener(leftIP: string, leftPort: number, rightIP: string, rightPort: number): boolean {
@@ -1055,6 +1061,9 @@ export function validateRouteDraft(draft: RouteDraft, peers: RouteRecord[], edit
     if (shape.kind === 'servers' || shape.dnsPool) {
       add('quota', t('routeModel.blockingNewConnectionsIsAvailable'));
     }
+  }
+  if (listenerIP === 'ipv6-only' && draft.shaperMode === 'kernel' && hasClientBandwidth(draft)) {
+    add('bandwidth', t('editor.ipv6OnlyBandwidth'));
   }
   if (draft.clientBandwidthEnabled) {
     for (const [field, value, label] of [
@@ -1347,8 +1356,8 @@ export function renderRoutePreview(draft: RouteDraft, peers: RouteRecord[], memo
   const hasLimit = downloadBytes !== null || uploadBytes !== null;
   const kernelShaper = draft.shaperMode === 'kernel';
   const haproxyShaper = !kernelShaper && hasLimit;
-  if (kernelShaper && hasLimit) {
-    lines.push(`    # nf-kernel-shaper listen=${['dual-stack', 'ipv6-only'].includes(listenerIP) ? '::' : listenerIP} port=${listenerPort} download_bps=${downloadBytes ?? 0} upload_bps=${uploadBytes ?? 0}`);
+  if (kernelShaper && hasLimit && listenerIP !== 'ipv6-only') {
+    lines.push(`    # nf-kernel-shaper listen=${listenerIP === 'dual-stack' ? '::' : listenerIP === '*' ? '0.0.0.0' : listenerIP} port=${listenerPort} download_bps=${downloadBytes ?? 0} upload_bps=${uploadBytes ?? 0}`);
   }
   // client_ipv6 off: IPv4-only client tables (haproxy_renderer.go clientTableType/bandwidthLimitKey).
   const clientIPv6 = current.client_ipv6;

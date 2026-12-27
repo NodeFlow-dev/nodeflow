@@ -1182,9 +1182,11 @@ export function RouteEditorPage() {
 
   // Node Agent >= 1.1.0 gates: kernel shaper, leastping, per-IP weights (same threshold, same mechanism).
   const agent110 = kernelShaperSupported(data.agentVersion);
-  const kernelAllowed = agent110;
+  const ipv6Only = draft.listenerIP.trim() === 'ipv6-only';
+  const kernelAllowed = agent110 && !ipv6Only;
   const shaperIsError = Boolean(shaperError) || (!kernelAllowed && draft.shaperMode === 'kernel');
   const shaperHint = shaperError
+    || (ipv6Only ? t('editor.ipv6OnlyBandwidth') : '')
     || (!kernelAllowed ? t('editor.kernelshaperagenthintCurrentlyAgentversionP2', { kernelShaperAgentHint, agentVersion: data.agentVersion, p2: draft.shaperMode === 'kernel' ? t('misc.chooseHaproxy') : '' }) : '');
   // Weight/cost inputs belong to every pool with several candidates (weights also
   // steer the hash); cost only to latency mode (leastping, not overridden by the IP hash).
@@ -1556,7 +1558,7 @@ export function RouteEditorPage() {
                           aria-labelledby="route-shaper-label"
                           aria-describedby="route-shaper-hint"
                         />
-                        {shaperHint && !shaperIsError && <span className="nf-setting-row__aside">{t('editor.kernelNodeAgentRequired', { version: KERNEL_SHAPER_MIN_AGENT, current: data.agentVersion ?? t('editor.unknown') })}</span>}
+                        {shaperHint && !shaperIsError && <span className="nf-setting-row__aside">{ipv6Only ? shaperHint : t('editor.kernelNodeAgentRequired', { version: KERNEL_SHAPER_MIN_AGENT, current: data.agentVersion ?? t('editor.unknown') })}</span>}
                       </SettingRow>
                     </SettingsGrid>
                   </OptionRow>

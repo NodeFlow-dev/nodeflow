@@ -401,6 +401,9 @@ func validateRoute(in routeInput, requireEnabled bool) (RouteSpec, error) {
 		return RouteSpec{}, err
 	}
 	out.ShaperMode = shaperMode
+	if listenerIP == listenerIPv6Only && specNeedsKernelShaper(out) {
+		return RouteSpec{}, fmt.Errorf("%s", ipv6OnlyKernelError)
+	}
 	// client_ipv6 (absent = true) applies to every client table of the
 	// route: the source_table stick-table, the source hash and the HAProxy
 	// bandwidth limiter.

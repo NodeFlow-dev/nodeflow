@@ -742,7 +742,7 @@ func validateListenerBinds(groups map[string]*renderListener) error {
 			if left.Port != right.Port || left.IP == right.IP {
 				continue
 			}
-			if wildcardListenerIP(left.IP) || wildcardListenerIP(right.IP) {
+			if wildcardCoversIP(left.IP, right.IP) || wildcardCoversIP(right.IP, left.IP) {
 				return &RouteSetError{Reason: fmt.Sprintf("listener binds %s and %s overlap", listenerKey(left.IP, left.Port), listenerKey(right.IP, right.Port))}
 			}
 		}
@@ -755,6 +755,20 @@ const listenerDualStack = "dual-stack"
 
 func wildcardListenerIP(ip string) bool {
 	return ip == "*" || ip == "0.0.0.0" || ip == "::" || ip == listenerIPv6Only || ip == listenerDualStack
+}
+
+// Listener IP literals have already been normalized by validateRoute.
+// Treat legacy :: conservatively as dual-stack, as before.
+func wildcardCoversIP(bind, other string) bool {
+	switch bind {
+	case "::", listenerDualStack:
+		return true
+	case "*", "0.0.0.0":
+		return other != listenerIPv6Only && !strings.Contains(other, ":")
+	case listenerIPv6Only:
+		return strings.Contains(other, ":")
+	}
+	return false
 }
 
 func validateListenerRoutes(listener renderListener) error {

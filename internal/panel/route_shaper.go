@@ -23,6 +23,7 @@ const (
 	kernelShaperFailureHold = `(node_config_state.state='failed' AND node_config_state.last_error='kernel_shaper_failed' AND node_config_state.actual_revision=$2)`
 
 	kernelShaperAnnotationPrefix = "# nf-kernel-shaper "
+	ipv6OnlyKernelError          = "ipv6-only listeners require HAProxy for client bandwidth limits"
 )
 
 func normalizeShaperMode(value string) (string, error) {
@@ -71,11 +72,13 @@ func kernelShaperAnnotation(listener renderListener, route renderRoute) string {
 	download, _ := bandwidthLimitBytes(route.ClientDownloadMbps)
 	upload, _ := bandwidthLimitBytes(route.ClientUploadMbps)
 	listen := listener.IP
-	if listen == listenerIPv6Only || listen == listenerDualStack {
+	// The Agent treats both "*" and "::" as dual-stack. The HAProxy
+	// shorthand :port binds IPv4 only, so name its family explicitly.
+	switch listen {
+	case listenerDualStack:
 		listen = "::"
-	}
-	if listen == "" {
-		listen = "*"
+	case "", "*":
+		listen = "0.0.0.0"
 	}
 	return "    " + kernelShaperAnnotationPrefix + "listen=" + listen + " port=" + strconv.Itoa(listener.Port) +
 		" download_bps=" + strconv.FormatInt(download, 10) + " upload_bps=" + strconv.FormatInt(upload, 10) + "\n"
@@ -95,6 +98,9 @@ func validateKernelShaperListener(listener renderListener) error {
 		}
 		if kernelShaperAnnotation(listener, *route) == "" {
 			continue
+		}
+		if listener.IP == listenerIPv6Only {
+			return &RouteSetError{Reason: ipv6OnlyKernelError}
 		}
 		if first == nil {
 			first = route
