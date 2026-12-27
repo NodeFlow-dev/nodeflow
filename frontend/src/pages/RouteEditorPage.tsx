@@ -1,3 +1,4 @@
+import { listenerBind } from '../features/routes/model';
 import { getTemplate, saveTemplate, templateDraft, type RouteTemplate } from '../features/routes/templates';
 import { RouteTemplateSaveDialog } from '../features/routes/RouteLibraryDialog';
 import { randomUUID } from '../lib/uuid';
@@ -1171,8 +1172,8 @@ export function RouteEditorPage() {
   const valid = errors.length === 0;
   const previewState = valid ? 'valid' : submitAttempted ? 'invalid' : 'incomplete';
 
-  const isWildcardIP = draft.listenerIP === '*' || draft.listenerIP === '0.0.0.0' || draft.listenerIP === '::';
-  const listenerIPMode = isWildcardIP ? 'all' : 'specific';
+  const listenerIPMode = ['*', '0.0.0.0'].includes(draft.listenerIP) ? 'ipv4'
+    : ['ipv6-only', 'dual-stack'].includes(draft.listenerIP) ? draft.listenerIP : 'specific';
 
   // Client distribution is independent of primary/backup roles.
   const hasDNSPool = hasDNSPoolServer(draft);
@@ -1185,9 +1186,11 @@ export function RouteEditorPage() {
 
   // Node Agent >= 1.1.0 gates: kernel shaper, leastping, per-IP weights (same threshold, same mechanism).
   const agent110 = kernelShaperSupported(data.agentVersion);
-  const kernelAllowed = agent110;
+  const ipv6Only = draft.listenerIP.trim() === 'ipv6-only';
+  const kernelAllowed = agent110 && !ipv6Only;
   const shaperIsError = Boolean(shaperError) || (!kernelAllowed && draft.shaperMode === 'kernel');
   const shaperHint = shaperError
+    || (ipv6Only ? t('editor.ipv6OnlyBandwidth') : '')
     || (!kernelAllowed ? t('editor.kernelshaperagenthintCurrentlyAgentversionP2', { kernelShaperAgentHint, agentVersion: data.agentVersion, p2: draft.shaperMode === 'kernel' ? t('misc.chooseHaproxy') : '' }) : '');
   // Weight/cost inputs belong to every pool with several candidates (weights also
   // steer the hash); cost only to latency mode (leastping, not overridden by the IP hash).
@@ -1197,7 +1200,7 @@ export function RouteEditorPage() {
     : null;
 
   // ── Section summaries (one line of current state next to each title) ──
-  const listenerLabel = `${isWildcardIP ? '*' : (draft.listenerIP || '—')}:${draft.listenerPort || '—'}`;
+  const listenerLabel = listenerBind(draft.listenerIP, Number(draft.listenerPort));
   const connectionSummary = [
     draft.matchMode === 'sni'
       ? (draft.snis.length ? t('editor.sniDomainsCount', { count: draft.snis.length }) : 'SNI')
@@ -1287,14 +1290,15 @@ export function RouteEditorPage() {
                   { value: 'fallback', label: t('node.fallback') },
                 ]} aria-labelledby="route-match-label" aria-describedby="route-match-hint" />
               </SettingRow>
-              <SettingRow id="route-listen" area="listen" group label={t('editor.listenOn')} hint={listenerIPMode === 'all' ? t('editor.allNodeAddresses') : t('editor.aSingleNodeAddress')} error={showError(['listenerIP', 'listener'])}>
-                <SegmentedControl className="nf-seg" size="sm" value={listenerIPMode} onChange={(value) => {
-                  update('listenerIP', value === 'all' ? '*' : (data.node.address || ''));
+              <SettingRow id="route-listen" area="listen" group label={t('editor.listenOn')} hint={listenerIPMode !== 'specific' ? t('editor.allNodeAddresses') : t('editor.aSingleNodeAddress')} error={showError(['listenerIP', 'listener'])}>
+                <Select value={listenerIPMode} allowDeselect={false} onChange={(value) => {
+                  if (value) update('listenerIP', value === 'ipv4' ? '*' : value === 'specific' ? (data.node.address || '') : value);
                 }} data={[
-                  { value: 'all', label: t('editor.allIps') },
+                  { value: 'ipv4', label: t('editor.ipv4Only') },
+                  { value: 'ipv6-only', label: t('editor.ipv6Only') },
+                  { value: 'dual-stack', label: 'IPv4 + IPv6' },
                   { value: 'specific', label: t('editor.singleIp') },
                 ]} aria-labelledby="route-listen-label" />
-                {/* Always rendered: «Все IP» keeps the slot as a disabled field, nothing reflows. */}
                 <TextInput
                   className="nf-listen-ip"
                   placeholder={listenerIPMode === 'specific' ? '203.0.113.1' : t('editor.allAddresses')}
@@ -1558,7 +1562,7 @@ export function RouteEditorPage() {
                           aria-labelledby="route-shaper-label"
                           aria-describedby="route-shaper-hint"
                         />
-                        {shaperHint && !shaperIsError && <span className="nf-setting-row__aside">{t('editor.kernelNodeAgentRequired', { version: KERNEL_SHAPER_MIN_AGENT, current: data.agentVersion ?? t('editor.unknown') })}</span>}
+                        {shaperHint && !shaperIsError && <span className="nf-setting-row__aside">{ipv6Only ? shaperHint : t('editor.kernelNodeAgentRequired', { version: KERNEL_SHAPER_MIN_AGENT, current: data.agentVersion ?? t('editor.unknown') })}</span>}
                       </SettingRow>
                     </SettingsGrid>
                   </OptionRow>

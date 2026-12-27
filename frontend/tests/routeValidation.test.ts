@@ -181,3 +181,32 @@ test('reopening a pre-2.2.0 failover route resends its empty distribution', () =
     assert.equal(model.routePayload(edited, true).sticky_mode, 'source_table');
   }
 });
+
+test('IPv4 and IPv6-only can share a port, dual-stack overlaps both', () => {
+  for (const [left, right, conflict] of [
+    ['*', 'ipv6-only', false], ['0.0.0.0', '2001:db8::1', false], ['ipv6-only', '192.0.2.1', false],
+    ['*', '192.0.2.1', true], ['ipv6-only', '2001:db8::1', true], ['dual-stack', '*', true],
+    ['dual-stack', 'ipv6-only', true], ['::', '192.0.2.1', true],
+  ] as const) {
+    for (const [listenerIP, peerIP] of [[left, right], [right, left]]) {
+      const d = { ...draft(), listenerIP };
+      const peer = { id: 'peer', listener_ip: peerIP, listener_port: 443 } as import('../src/lib/contracts.ts').RouteRecord;
+      assert.equal(model.validateRouteDraft(d, [peer]).some(e => e.field === 'listener'), conflict, listenerIP + ' / ' + peerIP);
+    }
+  }
+});
+
+test('kernel limits never widen a single-family wildcard', () => {
+  const d = draft();
+  d.clientBandwidthEnabled = true;
+  d.clientDownloadMbps = 10;
+  d.shaperMode = 'kernel';
+  assert.match(model.renderRoutePreview(d, []).config, /nf-kernel-shaper listen=0\.0\.0\.0 /);
+  d.listenerIP = 'dual-stack';
+  assert.match(model.renderRoutePreview(d, []).config, /nf-kernel-shaper listen=:: /);
+  d.listenerIP = 'ipv6-only';
+  assert.ok(model.validateRouteDraft(d, []).some(e => e.field === 'bandwidth'));
+  assert.doesNotMatch(model.renderRoutePreview(d, []).config, /nf-kernel-shaper/);
+  d.shaperMode = 'haproxy';
+  assert.deepEqual(errors(d), []);
+});

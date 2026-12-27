@@ -123,10 +123,10 @@ func validateRoute(in routeInput, requireEnabled bool) (RouteSpec, error) {
 	if listenerIP == "" {
 		listenerIP = defaultRouteListenerIP
 	}
-	if listenerIP != defaultRouteListenerIP {
+	if listenerIP != defaultRouteListenerIP && listenerIP != listenerIPv6Only && listenerIP != listenerDualStack {
 		ip := net.ParseIP(listenerIP)
 		if ip == nil {
-			return out, fmt.Errorf("listener_ip must be * or an IP address")
+			return out, fmt.Errorf("listener_ip must be *, ipv6-only, dual-stack, or an IP address")
 		}
 		listenerIP = ip.String()
 	}
@@ -401,6 +401,9 @@ func validateRoute(in routeInput, requireEnabled bool) (RouteSpec, error) {
 		return RouteSpec{}, err
 	}
 	out.ShaperMode = shaperMode
+	if listenerIP == listenerIPv6Only && specNeedsKernelShaper(out) {
+		return RouteSpec{}, fmt.Errorf("%s", ipv6OnlyKernelError)
+	}
 	// client_ipv6 (absent = true) applies to every client table of the
 	// route: the source_table stick-table, the source hash and the HAProxy
 	// bandwidth limiter.
