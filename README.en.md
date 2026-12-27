@@ -19,6 +19,9 @@ NodeFlow is a control panel for a fleet of HAProxy nodes doing TCP and SNI routi
 
 ## Features
 
+- **Node ordering.** Drag rows on any unfiltered page. Use the arrows to cross page boundaries or choose **Move to top** from the row menu.
+- **Route assignments.** Select a route and multiple nodes. Copies start as drafts by default. To activate them immediately, select the enable option and confirm the target nodes.
+- **IPv4 and IPv6.** Choose one family, dual-stack or a specific IP. Separate IPv4 and IPv6 listeners can share a port. Use HAProxy for IPv6-only bandwidth limits because kernel shaping is unavailable in this mode.
 - **SNI routing and fallback.** Shared listeners per port, multiple SNI names per route, a "Fallback" route for everything that did not match; IP, domain and Unix socket backends.
 - **Multiple servers and DNS pools.** Up to 16 servers per route in "Pool" and "Primary + backups" modes; a domain can act as a DNS pool (all A/AAAA addresses, unreachable ones excluded), with separate weights for pool IPs.
 - **Load balancing.** `roundrobin`, `static-rr`, `random`, `leastconn` and `leastping` ("Lowest latency"). Weights per server and per DNS pool IP, plus a cost (latency multiplier) for `leastping`; tolerance: servers with similar load or latency share clients by weight, and the Agent sets weights on the fly through the runtime API, without a reload.
@@ -122,6 +125,8 @@ curl -fsSL https://raw.githubusercontent.com/NodeFlow-dev/nodeflow/main/install.
 ```
 
 When it finds `/opt/nodeflow/.env`, it acts as an upgrader: it makes a `pg_dump` and a configuration archive in `/var/backups/nodeflow/`, keeps `.env`, `tls/`, `pki/` and the Caddy snippet `/etc/caddy/conf.d/nodeflow-panel.caddy`, moves the installation from a source build to the ghcr.io image, runs migrations and checks that the Panel responds with the new version. On failure the previous `compose.yaml` and `.env` are restored; the database dump is kept (migrations are not rolled back automatically).
+
+Migration `000058` in 2.3.1 adds `ipv6-only` and `dual-stack`. Before rolling it back, replace these modes with addresses supported by the previous version.
 
 Updating Agent from 2.3.0 is optional. To update to 2.3.1, open **Settings → Node Agent** — the updater replaces the Agent atomically and rolls it back if it fails to start. Self-update does not change the systemd unit, so on nodes installed by 1.0.x versions add permission to tune kernel pipe buffers once (without it splice stays at 256 KiB) — or reinstall the Agent from the node menu:
 
