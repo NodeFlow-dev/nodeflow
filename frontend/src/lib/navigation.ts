@@ -8,6 +8,7 @@ type RoutePreloader = {
 };
 
 const routePreloaders: RoutePreloader[] = [
+  { matches: (pathname) => pathname === '/routes', load: () => import('../pages/RouteAssignmentsPage') },
   { matches: (pathname) => pathname === '/nodes', load: () => import('../pages/NodesOverviewPage') },
   { matches: (pathname) => /^\/nodes\/[^/]+\/routes\/(?:new|[^/]+(?:\/edit)?)$/.test(pathname), load: () => import('../pages/RouteEditorPage') },
   { matches: (pathname) => /^\/nodes\/[^/]+\/haproxy$/.test(pathname), load: () => import('../pages/HAProxyConfigPage') },

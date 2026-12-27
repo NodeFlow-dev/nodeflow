@@ -296,6 +296,14 @@ func (f *fakeStore) GetRoute(context.Context, string, string) (Route, error) {
 	}
 	return Route{ID: testRouteID}, f.routeErr
 }
+func (f *fakeStore) CreateEnabledRoute(ctx context.Context, nodeID string, spec RouteSpec) (Route, error) {
+	route, err := f.CreateRoute(ctx, nodeID, spec)
+	if err != nil {
+		return Route{}, err
+	}
+	return f.SetRouteEnabled(ctx, nodeID, route.ID, true, &route.Version)
+}
+
 func (f *fakeStore) UpdateRoute(_ context.Context, nodeID, id string, spec RouteSpec) (Route, error) {
 	f.updatedRouteFor, f.updatedRouteID, f.updatedRoute = nodeID, id, spec
 	route := routeFromSpec(id, nodeID, spec)

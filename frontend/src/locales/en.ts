@@ -2,6 +2,20 @@
 import type { Message, MessageKey } from './ru';
 
 export const en: Record<MessageKey, Message> = {
+  "assign.add": "Assign nodes",
+  "assign.enableNow": "Enable immediately",
+  "assign.confirmEnable": "Enable the route on the selected nodes?",
+  "assign.enableWarning": "The panel will send the agents a new HAProxy configuration for “{name}”. Once applied, the route will start accepting traffic.",
+  "assign.sent": "Activation requested",
+  "apiError.route_activation_failed": "Could not enable the route on the node",
+  "assign.members": "Assigned nodes",
+  "assign.remove": "Unassign",
+  "assign.confirm": "Remove route “{route}” from node “{node}”?",
+  "assign.pending": "Pending removal",
+  "assign.enabled": "Enabled",
+  "assign.about": "Routes with the same name and settings are grouped together. Edits on a node are saved independently.",
+  "assign.first": "First node",
+  "assign.empty": "No matches",
   // ── app
   "app.loadingInterface": "Loading interface",
   "app.loadingNode": "Loading node",
@@ -861,7 +875,7 @@ export const en: Record<MessageKey, Message> = {
   "routeModel.otherNameserversAndHoldParameters": "# … other nameservers and hold parameters",
 
   // ── templates
-  "templates.copiesAreCreatedDisabledCounters": "Copies are created disabled; counters and history are not carried over.",
+  "templates.copiesAreCreatedDisabledCounters": "Copies are disabled by default; counters and history are not carried over.",
   "templates.onAnotherNodeCheckThe": "On another node, check the listener IP and Unix sockets before enabling.",
   "templates.targetNodes": "Target nodes",
   "templates.selectNodes": "Select nodes",

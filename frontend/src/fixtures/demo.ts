@@ -296,7 +296,15 @@ export function mergeDemoRoutes(nodeID: string, routes: RouteRecord[]): RouteRec
   const byID = new Map(stored.map((route) => [route.id, route]));
   const merged = routes.map((route) => byID.get(route.id) ?? route);
   const known = new Set(routes.map((route) => route.id));
-  return [...merged, ...stored.filter((route) => !known.has(route.id))];
+  const removed = new Set<string>(JSON.parse(globalThis.sessionStorage?.getItem('nodeflow.demo.removed.' + nodeID) || '[]'));
+  return [...merged, ...stored.filter((route) => !known.has(route.id))].filter(route => !removed.has(route.id));
+}
+
+export function deleteDemoRoute(nodeID: string, routeID: string): void {
+  const key = 'nodeflow.demo.removed.' + nodeID;
+  const removed: string[] = JSON.parse(sessionStorage.getItem(key) || '[]');
+  sessionStorage.setItem(key, JSON.stringify([...new Set([...removed, routeID])]));
+
 }
 
 export function upsertDemoRoute(nodeID: string, route: RouteRecord): void {
